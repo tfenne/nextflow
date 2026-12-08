@@ -26,7 +26,9 @@ import groovy.util.logging.Slf4j
 import groovyx.gpars.dataflow.DataflowReadChannel
 import groovyx.gpars.dataflow.DataflowWriteChannel
 import nextflow.Channel
+import nextflow.Global
 import nextflow.NF
+import nextflow.Session
 import nextflow.exception.AbortOperationException
 import nextflow.util.CheckHelper
 /**
@@ -131,7 +133,7 @@ class JoinOp {
                 try {
                     if( remainder || failOnDuplicate )
                         checkRemainder(buffer,size,target)
-                    if( failOnMismatch )
+                    if( failOnMismatch && !isSessionStopping() )
                         checkForMismatch(buffer)
                 }
                 finally {
@@ -265,6 +267,16 @@ class JoinOp {
             final msg = "Detected join operation duplicate emission on ${dir==0 ? 'left' : 'right'} channel -- offending element: key=${csv0(key,',')}; value=${csv0(value,',')}"
             throw new AbortOperationException(msg)
         }
+    }
+
+    /**
+     * Whether the run is shutting down. Cancelling the session (errorStrategy 'finish') or aborting it
+     * terminates every operator, which completes the join's inputs before their values have all arrived,
+     * so keys still waiting for a match then are not a mismatch.
+     */
+    private static boolean isSessionStopping() {
+        final session = Global.session as Session
+        return session != null && (session.isCancelled() || session.isAborted())
     }
 
     protected void checkForMismatch( Map<Object,Map<Integer,List>> buffers ) {
