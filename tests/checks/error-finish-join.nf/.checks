@@ -1,0 +1,14 @@
+set -e
+
+set +e
+echo ''
+$NXF_RUN > stdout
+status=$?
+set -e
+# the failed task makes the run exit with an error
+[ $status -ne 0 ] || false
+
+# 'finish' lets the running task complete instead of the join aborting the run
+[[ `grep -c 'Execution cancelled' .nextflow.log` == 1 ]] || false
+[[ `grep -c 'Join mismatch' .nextflow.log` == 0 ]] || false
+[[ `grep -c 'name: slow (1); status: COMPLETED; exit: 0' .nextflow.log` == 1 ]] || false
